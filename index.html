@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="description" content="MUNDO ZERO: explore uma instalação subterrânea abandonada, encontre o cartão de acesso e escape.">
+<meta name="theme-color" content="#05090d">
+<title>MUNDO ZERO — Instalação Subterrânea</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05090d;color:#eaf4f5;font-family:system-ui,Arial}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;top:12px;left:14px;text-shadow:0 2px 8px #000;font-size:13px;letter-spacing:.12em}
+#objective{position:absolute;top:42px;left:14px;background:#061219b8;border:1px solid #70d5d555;border-radius:10px;padding:8px 11px;font-size:12px;max-width:75vw}
+#status{position:absolute;top:12px;right:14px;text-align:right;font-size:12px;text-shadow:0 2px 8px #000}
+#hint{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);font-size:13px;background:#061219c9;border:1px solid #9ce8e866;border-radius:20px;padding:8px 14px;white-space:nowrap;opacity:0;transition:opacity .2s}
+#cross{position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);opacity:.8}
+#cross:before,#cross:after{content:"";position:absolute;background:#d8ffff;box-shadow:0 0 5px #8ff}
+#cross:before{width:12px;height:1px;top:5px}#cross:after{height:12px;width:1px;left:5px}
+#controls{position:absolute;bottom:18px;left:18px;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:5px;pointer-events:auto}
+.ctrl{border:1px solid #b7f4f477;background:#071a22aa;color:#eaffff;border-radius:13px;font-size:20px;backdrop-filter:blur(5px);touch-action:none}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#actions{position:absolute;right:18px;bottom:24px;display:flex;gap:10px;pointer-events:auto}
+.action{border:1px solid #b7f4f477;background:#071a22bb;color:#eaffff;border-radius:50%;width:62px;height:62px;font-size:11px;font-weight:700;touch-action:none}
+#start{position:fixed;inset:0;background:radial-gradient(ellipse at center,#102a32 0,#05090d 70%);display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+.panel{max-width:440px;background:#07151deF;border:1px solid #8be5e555;border-radius:22px;padding:26px;box-shadow:0 20px 80px #000}
+h1{font-size:34px;letter-spacing:.12em;margin:0 0 5px;color:#d8ffff}
+.sub{color:#8bc5c9;font-size:12px;letter-spacing:.2em;margin-bottom:20px}
+p{line-height:1.5;color:#c1d6d8;font-size:14px}
+#play{background:#b8f3e9;color:#062026;border:0;border-radius:14px;padding:14px 28px;font-weight:900;font-size:15px;margin-top:12px}
+#message{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:#02080bdc;padding:24px;pointer-events:auto}
+#message .panel{max-width:380px}
+@media(min-width:800px){#controls{opacity:.65}.ctrl{width:52px;height:52px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top">MUNDO ZERO <span style="color:#7edbd2">/ PROTÓTIPO 0.1</span></div>
+ <div id="objective">OBJETIVO: encontre o cartão de acesso azul.</div>
+ <div id="status">ENERGIA <span id="energy">100%</span><br>ACESSO <span id="access">BLOQUEADO</span></div>
+ <div id="cross"></div><div id="hint"></div>
+ <div id="controls">
+  <button class="ctrl" id="up">▲</button><button class="ctrl" id="left">◀</button><button class="ctrl" id="down">▼</button><button class="ctrl" id="right">▶</button>
+ </div>
+ <div id="actions"><button class="action" id="lamp">LANTERNA</button><button class="action" id="use">INTERAGIR</button></div>
+</div>
+<div id="start"><div class="panel">
+<h1>MUNDO ZERO</h1><div class="sub">ARQUIVO 001 · INSTALAÇÃO SUBTERRÂNEA</div>
+<p>Você acordou sozinho em uma instalação abandonada. A energia está falhando. Encontre o cartão de acesso e descubra o que existe atrás da porta de segurança.</p>
+<p><b>Controles:</b> WASD ou setas para andar, mouse ou A/D para olhar. No celular, use os botões. A lanterna ajuda a enxergar no escuro.</p>
+<button id="play">ENTRAR NA INSTALAÇÃO</button>
+</div></div>
+<div id="message"><div class="panel"><h1 id="msgtitle">FIM</h1><p id="msgtext"></p><button id="again">JOGAR NOVAMENTE</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
+let W=0,H=0,zbuf=[],running=false,hasCard=false,flash=true,energy=100,won=false;
+const map=[
+"111111111111111111",
+"100000000000000001",
+"102220001111000001",
+"100020000001000001",
+"100020000001000001",
+"100000000001000001",
+"111011110001000001",
+"100000010001000001",
+"100000010000000001",
+"100000011110110001",
+"100000000000010001",
+"100011110000010001",
+"100000000000000001",
+"100000000000000001",
+"111111111111111111"
+];
+const mw=map[0].length,mh=map.length;
+const player={x:2.5,y:1.5,a:0.15};
+const card={x:12.5,y:10.5},door={x:15.5,y:1.5};
+let monster={x:10.5,y:8.5,active:false,phase:0};
+const keys={};
+function resize(){W=canvas.width=Math.max(480,innerWidth*devicePixelRatio);H=canvas.height=Math.max(300,innerHeight*devicePixelRatio)}
+addEventListener('resize',resize);resize();
+function wall(x,y){let ix=Math.floor(x),iy=Math.floor(y);return iy<0||iy>=mh||ix<0||ix>=mw||map[iy][ix]!=='0'}
+function move(dx,dy){let nx=player.x+dx,ny=player.y+dy;if(!wall(nx,player.y))player.x=nx;if(!wall(player.x,ny))player.y=ny}
+function cast(a){let sin=Math.sin(a),cos=Math.cos(a),d=0,hit=0,side=0;while(d<22){d+=.025;let x=player.x+cos*d,y=player.y+sin*d;if(wall(x,y)){hit=1;let fx=x-Math.floor(x),fy=y-Math.floor(y);side=(Math.min(fx,1-fx)<Math.min(fy,1-fy))?0:1;break}}return {d,side,hit}}
+function draw(){
+ if(!running)return;
+ const sky=ctx.createLinearGradient(0,0,0,H/2);sky.addColorStop(0,'#09151b');sky.addColorStop(1,'#27383a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H/2);
+ const floor=ctx.createLinearGradient(0,H/2,0,H);floor.addColorStop(0,'#26302d');floor.addColorStop(1,'#080d0e');ctx.fillStyle=floor;ctx.fillRect(0,H/2,W,H/2);
+ const fov=Math.PI/2.9,step=2*devicePixelRatio;
+ for(let x=0;x<W;x+=step){let a=player.a+(x/W-.5)*fov,r=cast(a),dist=r.d*Math.cos(a-player.a);zbuf[Math.floor(x/step)]=dist;let hh=Math.min(H,H/(dist+.001)*.82),shade=Math.max(.10,1-dist/15)*(r.side?.72:1);let stripe=Math.floor((x/W)*18)%2;let c=Math.floor((stripe?92:112)*shade);ctx.fillStyle=`rgb(${c*.78},${c},${c*.96})`;ctx.fillRect(x,(H-hh)/2,step+1,hh);
+ if(stripe===0){ctx.fillStyle=`rgba(3,10,13,${.18*shade})`;ctx.fillRect(x,(H-hh)/2,1,hh)}
+ }
+ for(let i=0;i<5;i++){let lx=player.x+Math.cos(player.a)*(2+i*2)+Math.cos(player.a+1.57)*.0;let ly=player.y+Math.sin(player.a)*(2+i*2);let dx=lx-player.x,dy=ly-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;while(ang>Math.PI)ang-=Math.PI*2;while(ang< -Math.PI)ang+=Math.PI*2;if(Math.abs(ang)<fov/2){let sx=(.5+ang/fov)*W,sy=H/2-H/(dist+0.1)*.5;ctx.fillStyle='#c4ffff';ctx.globalAlpha=.25;ctx.fillRect(sx-8*devicePixelRatio,sy,16*devicePixelRatio,3*devicePixelRatio);ctx.globalAlpha=1}}
+ drawSprite(card.x,card.y,'card');
+ if(monster.active)drawSprite(monster.x,monster.y,'monster');
+ let vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.08,W/2,H/2,Math.max(W,H)*.68);
+ vg.addColorStop(0,flash?'rgba(0,0,0,.04)':'rgba(0,0,0,.78)');vg.addColorStop(1,'rgba(0,0,0,.83)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+ if(flash){let beam=ctx.createRadialGradient(W/2,H*.55,10,W/2,H*.55,W*.48);beam.addColorStop(0,'rgba(210,255,245,.10)');beam.addColorStop(1,'rgba(210,255,245,0)');ctx.fillStyle=beam;ctx.fillRect(0,0,W,H)}
+ if(monster.active&&Math.hypot(monster.x-player.x,monster.y-player.y)<3){ctx.fillStyle='rgba(110,0,0,.13)';ctx.fillRect(0,0,W,H)}
+ updateHint();requestAnimationFrame(draw);
+}
+function drawSprite(x,y,type){let dx=x-player.x,dy=y-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;while(ang>Math.PI)ang-=2*Math.PI;while(ang< -Math.PI)ang+=2*Math.PI;let fov=Math.PI/2.9;if(Math.abs(ang)>fov/2||dist<.2)return;let sx=(.5+ang/fov)*W,scale=H/(dist+.001),size=type==='monster'?scale*.82:scale*.24,idx=Math.max(0,Math.min(zbuf.length-1,Math.floor(sx/(2*devicePixelRatio))));if(zbuf[idx]&&dist>zbuf[idx]+.1)return;
+ if(type==='card'){ctx.save();ctx.translate(sx,H/2+scale*.16);ctx.fillStyle='#62eaff';ctx.shadowColor='#53eaff';ctx.shadowBlur=18;ctx.fillRect(-size*.5,-size*.8,size,size*.65);ctx.fillStyle='#eaffff';ctx.fillRect(-size*.34,-size*.55,size*.68,size*.08);ctx.restore()}
+ else{ctx.save();ctx.translate(sx,H/2);ctx.fillStyle='#05090a';ctx.shadowColor='#000';ctx.shadowBlur=25;ctx.beginPath();ctx.ellipse(0,0,size*.28,size*.68,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#eaffff';ctx.shadowColor='#fff';ctx.shadowBlur=14;ctx.fillRect(-size*.16,-size*.43,size*.09,size*.05);ctx.fillRect(size*.07,-size*.43,size*.09,size*.05);ctx.restore()}
+}
+function updateHint(){let d=Math.hypot(player.x-card.x,player.y-card.y),dd=Math.hypot(player.x-door.x,player.y-door.y),h=document.getElementById('hint');if(!hasCard&&d<1.25)h.textContent='Cartão de acesso encontrado — toque INTERAGIR';else if(dd<1.5)h.textContent=hasCard?'Porta de segurança — toque INTERAGIR':'Acesso bloqueado';else h.textContent='';h.style.opacity=h.textContent?'1':'0'}
+function interact(){if(!running)return;let d=Math.hypot(player.x-card.x,player.y-card.y),dd=Math.hypot(player.x-door.x,player.y-door.y);if(!hasCard&&d<1.35){hasCard=true;document.getElementById('objective').textContent='OBJETIVO: vá até a porta de segurança.';document.getElementById('access').textContent='CARTÃO OBTIDO';monster.active=true;document.getElementById('hint').textContent='Você ouviu alguma coisa...';}else if(dd<1.5){if(hasCard)end(true);else document.getElementById('hint').textContent='Você precisa do cartão azul.'}}
+function end(win){running=false;won=win;document.getElementById('msgtitle').textContent=win?'VOCÊ ESCAPOU':'FIM DE JOGO';document.getElementById('msgtext').textContent=win?'A porta se abriu. Mas, do outro lado, havia algo que não deveria existir...':'A instalação ficou em silêncio.';document.getElementById('message').style.display='flex'}
+function tick(){if(!running)return;let sp=.045,turn=.045;if(keys.w||keys.ArrowUp)move(Math.cos(player.a)*sp,Math.sin(player.a)*sp);if(keys.s||keys.ArrowDown)move(-Math.cos(player.a)*sp,-Math.sin(player.a)*sp);if(keys.a)player.a-=turn;if(keys.d)player.a+=turn;if(keys.ArrowLeft)player.a-=turn;if(keys.ArrowRight)player.a+=turn;
+ if(monster.active){monster.phase+=.016;let dx=player.x-monster.x,dy=player.y-monster.y,dist=Math.hypot(dx,dy);if(dist>1.05){let speed=.012;let nx=monster.x+dx/dist*speed,ny=monster.y+dy/dist*speed;if(!wall(nx,monster.y))monster.x=nx;if(!wall(monster.x,ny))monster.y=ny}else end(false)}
+ if(flash){energy=Math.max(0,energy-.018);if(energy===0)flash=false;document.getElementById('energy').textContent=Math.ceil(energy)+'%'}
+ requestAnimationFrame(tick)}
+function start(){document.getElementById('start').style.display='none';running=true;requestAnimationFrame(draw);requestAnimationFrame(tick)}
+document.getElementById('play').onclick=start;document.getElementById('again').onclick=()=>location.reload();document.getElementById('use').onclick=interact;document.getElementById('lamp').onclick=()=>{flash=!flash};
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key==='e'||e.key===' ')interact()});addEventListener('keyup',e=>keys[e.key]=false);
+let drag=null;canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){drag=e.clientX;canvas.setPointerCapture(e.pointerId)}});canvas.addEventListener('pointermove',e=>{if(drag!==null){let dx=e.clientX-drag;player.a+=dx*.004;drag=e.clientX}});canvas.addEventListener('pointerup',()=>drag=null);
+function bind(id,k){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,e=>{keys[k]=false}))}
+bind('up','w');bind('down','s');bind('left','ArrowLeft');bind('right','ArrowRight');
+})();
+</script>
+</body>
+</html>
