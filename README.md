@@ -6,7 +6,7 @@ Protótipo de exploração em primeira pessoa numa instalação subterrânea aba
 
 Acesse: https://schmidtlorenzo2016-dot.github.io/mundo-zero/
 
-O site é publicado pelo GitHub Pages a cada atualização da branch `main`. A primeira publicação pode levar alguns minutos.
+**Ativação inicial necessária:** abra [Configurações do GitHub Pages](https://github.com/schmidtlorenzo2016-dot/mundo-zero/settings/pages), escolha **GitHub Actions** como fonte de publicação e salve. Depois, em [Actions](https://github.com/schmidtlorenzo2016-dot/mundo-zero/actions), execute novamente o workflow **Publicar jogo no GitHub Pages**. As próximas atualizações da branch `main` serão publicadas automaticamente. A primeira publicação pode levar alguns minutos.
 
 ## Controles
 
